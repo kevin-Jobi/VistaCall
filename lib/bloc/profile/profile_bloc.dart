@@ -23,11 +23,16 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       emit(ProfileLoadingState());
       try {
         final user = FirebaseAuth.instance.currentUser;
+        final email = user?.email ?? '';
+        final displayName = user?.displayName?.trim();
+        final name = (displayName?.isNotEmpty ?? false)
+        ? displayName!
+        : email.split('@').first;
         if (user != null) {
           print(
               'Loaded user: name=${user.displayName}, email=${user.email}, photoUrl=${user.photoURL}');
           emit(ProfileLoadedState(
-            name: user.displayName ?? '',
+            name: name,
             email: user.email ?? '',
             photoUrl: user.photoURL,
           ));
