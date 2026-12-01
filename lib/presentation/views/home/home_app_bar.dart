@@ -168,6 +168,7 @@
 
 // lib/presentation/views/home/home_header.dart
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:vistacall/utils/constants.dart';
 import 'package:vistacall/utils/premium_theme.dart';
@@ -176,20 +177,20 @@ import 'package:vistacall/utils/premium_theme.dart';
 class HomeHeader extends StatelessWidget {
   final Widget searchSection;
 
-  // Static for now - wire to your real user data when available.
   final String greeting;
-  final String userName;
+  final String? userName;
 
   const HomeHeader({
     super.key,
     required this.searchSection,
     this.greeting = 'Good morning',
-    this.userName = 'Alexander Reed',
+    this.userName,
   });
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    final name = userName ?? _currentUserName();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -209,7 +210,7 @@ class HomeHeader extends StatelessWidget {
                   onTap: () =>
                       Navigator.pushNamed(context, AppConstants.profileRoute),
                   child: PremiumAvatar(
-                    initials: premiumInitials(userName),
+                    initials: premiumInitials(name),
                     size: 46,
                     ring: true,
                   ),
@@ -229,7 +230,7 @@ class HomeHeader extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        userName,
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -264,6 +265,19 @@ class HomeHeader extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _currentUserName() {
+    final user = FirebaseAuth.instance.currentUser;
+    final displayName = user?.displayName?.trim();
+    if (displayName != null && displayName.isNotEmpty) return displayName;
+
+    final email = user?.email;
+    if (email != null && email.contains('@')) {
+      return email.substring(0, email.indexOf('@'));
+    }
+
+    return 'there';
   }
 }
 
