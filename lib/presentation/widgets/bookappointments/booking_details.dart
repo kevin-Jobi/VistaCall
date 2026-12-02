@@ -1,10 +1,8 @@
-
-
-
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:vistacall/data/models/appointment.dart';
+import 'package:vistacall/utils/premium_theme.dart';
 
 class BookingDetailsPage extends StatefulWidget {
   final Appointment appointment;
@@ -53,71 +51,30 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final dateStr = _formatDate(widget.appointment.date);
 
-    
-    final whiteBackground = colorScheme.surface; // Dynamic white surface
-
     return Scaffold(
-      backgroundColor: whiteBackground, // Dynamic background
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(context, theme, colorScheme),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    _buildSuccessIcon(colorScheme),
-                    const SizedBox(height: 32),
-                    _buildSuccessMessage(theme, colorScheme),
-                    const SizedBox(height: 24),
-                    _buildAppointmentCard(context, theme, colorScheme, dateStr),
-                    const SizedBox(height: 16),
-                    _buildDetailsCard(context, theme, colorScheme),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
-    final onSurfaceVariant = colorScheme.onSurfaceVariant ?? Colors.grey.shade700;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: colorScheme.surface, // Dynamic white surface
-      
-      ),
-      child: Row(
+      backgroundColor: PremiumColors.surface,
+      // No SafeArea: the navy header draws behind the status bar itself.
+      body: Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceVariant.withValues(alpha: 0.1), // Dynamic light grey
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
-              color: onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            'Booking Details',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: colorScheme.onSurface,
-              letterSpacing: 0.2,
+          _buildHeader(context),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+              child: Column(
+                children: [
+                  _buildSuccessIcon(),
+                  const SizedBox(height: 28),
+                  _buildSuccessMessage(),
+                  const SizedBox(height: 26),
+                  _buildAppointmentCard(context, dateStr),
+                  const SizedBox(height: 16),
+                  _buildDetailsCard(context),
+                  SizedBox(height: 24 + MediaQuery.of(context).padding.bottom),
+                ],
+              ),
             ),
           ),
         ],
@@ -125,54 +82,81 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
     );
   }
 
-  Widget _buildSuccessIcon(ColorScheme colorScheme) {
-    return ScaleTransition(
-      scale: _scaleAnimation,
+  // ───────────────────────────── Header ─────────────────────────────
+
+  Widget _buildHeader(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
       child: Container(
-        width: 120,
-        height: 120,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              Color(0xFF4CAF50), Color(0xFF81C784),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          gradient: PremiumColors.headerGradient,
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(30),
           ),
-          shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: colorScheme.tertiary.withValues(alpha: 0.4), // Dynamic shadow
-              blurRadius: 30,
+              color: PremiumColors.navy900.withValues(alpha: 0.30),
+              blurRadius: 24,
               offset: const Offset(0, 10),
-              spreadRadius: 0,
+              spreadRadius: -6,
             ),
           ],
         ),
         child: Stack(
           children: [
             Positioned(
-              top: 20,
-              right: 20,
-              child: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0.4),
-                      Colors.white.withValues(alpha: 0.0),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
-                ),
-              ),
+              top: -40,
+              right: -24,
+              child: _circle(140, Colors.white.withValues(alpha: 0.05)),
             ),
-            const Center(
-              child: Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 64,
+            Positioned(
+              bottom: -52,
+              left: -20,
+              child: _circle(110, PremiumColors.accent.withValues(alpha: 0.08)),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, top + 16, 20, 22),
+              child: Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Back',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14)),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Text(
+                      'Booking Details',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -181,63 +165,126 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
     );
   }
 
-  Widget _buildSuccessMessage(ThemeData theme, ColorScheme colorScheme) {
-    final onSurfaceVariant = colorScheme.onSurfaceVariant ?? Colors.grey.shade600;
+  Widget _circle(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    );
+  }
 
+  // ───────────────────────────── Icon & message ─────────────────────────────
+
+  Widget _buildSuccessIcon() {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: Container(
+        width: 144,
+        height: 144,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: PremiumColors.accent.withValues(alpha: 0.12),
+        ),
+        child: Center(
+          child: Container(
+            width: 116,
+            height: 116,
+            decoration: BoxDecoration(
+              gradient: PremiumColors.navyGradient,
+              shape: BoxShape.circle,
+              border: Border.all(color: PremiumColors.accent, width: 1.6),
+              boxShadow: [
+                BoxShadow(
+                  color: PremiumColors.navy800.withValues(alpha: 0.35),
+                  blurRadius: 30,
+                  offset: const Offset(0, 12),
+                  spreadRadius: -4,
+                ),
+              ],
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 20,
+                  right: 22,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0.22),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                const Center(
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: PremiumColors.accent,
+                    size: 62,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSuccessMessage() {
     return FadeTransition(
       opacity: _fadeAnimation,
-      child: Column(
+      child: const Column(
         children: [
           Text(
             'Booking Details',
-            style: theme.textTheme.headlineLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: colorScheme.onSurface,
-              letterSpacing: 0.3,
-            ),
             textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: PremiumColors.ink,
+            ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 10),
           Text(
             'View the details of your appointment',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: onSurfaceVariant,
-              letterSpacing: 0.2,
-            ),
             textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+              color: PremiumColors.muted,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAppointmentCard(
-    BuildContext context, 
-    ThemeData theme, 
-    ColorScheme colorScheme, 
-    String dateStr
-  ) {
-    final onPrimary = colorScheme.onPrimary;
-    final shadowColor = colorScheme.primary.withValues(alpha: 0.3);
+  // ───────────────────────────── Appointment ─────────────────────────────
 
+  Widget _buildAppointmentCard(BuildContext context, String dateStr) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            colorScheme.primary, // Dynamic primary
-            colorScheme.primary.withValues(alpha: 0.85),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: PremiumColors.navyGradient,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: PremiumColors.accent.withValues(alpha: 0.35),
+          width: 0.8,
         ),
-        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: shadowColor, // Dynamic primary shadow
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: PremiumColors.navy800.withValues(alpha: 0.28),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
+            spreadRadius: -4,
           ),
         ],
       ),
@@ -245,17 +292,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: onPrimary.withValues(alpha: 0.2), // Dynamic white overlay
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.person_rounded,
-                  color: onPrimary,
-                  size: 28,
-                ),
+              PremiumAvatar(
+                initials: premiumInitials(widget.appointment.doctorName),
+                size: 58,
+                ring: true,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -264,18 +304,23 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
                   children: [
                     Text(
                       'Dr. ${widget.appointment.doctorName}',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: onPrimary,
-                        letterSpacing: 0.2,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.1,
+                        color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       widget.appointment.specialty,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: onPrimary.withValues(alpha: 0.9),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: PremiumColors.accent,
                       ),
                     ),
                   ],
@@ -287,10 +332,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: onPrimary.withValues(alpha: 0.15), // Dynamic white overlay
-              borderRadius: BorderRadius.circular(14),
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: onPrimary.withValues(alpha: 0.3),
+                color: Colors.white.withValues(alpha: 0.14),
                 width: 1,
               ),
             ),
@@ -301,20 +346,18 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
                     Icons.calendar_today_rounded,
                     'Date',
                     dateStr,
-                    onPrimary,
                   ),
                 ),
                 Container(
                   width: 1,
-                  height: 40,
-                  color: onPrimary.withValues(alpha: 0.3),
+                  height: 44,
+                  color: PremiumColors.accent.withValues(alpha: 0.4),
                 ),
                 Expanded(
                   child: _buildInfoItem(
                     Icons.access_time_rounded,
                     'Time',
                     widget.appointment.time,
-                    onPrimary,
                   ),
                 ),
               ],
@@ -325,90 +368,69 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
     );
   }
 
-  Widget _buildInfoItem(IconData icon, String label, String value, Color textColor) {
+  Widget _buildInfoItem(IconData icon, String label, String value) {
     return Column(
       children: [
-        Icon(icon, color: textColor, size: 20),
+        Icon(icon, color: PremiumColors.accent, size: 20),
         const SizedBox(height: 8),
         Text(
           label,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: textColor.withValues(alpha: 0.8),
+            color: Colors.white.withValues(alpha: 0.65),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
+          textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
-          textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildDetailsCard(BuildContext context, ThemeData theme, ColorScheme colorScheme) {
-    final shadowColor = theme.shadowColor;
-    final statusColor = widget.appointment.status == 'Completed'
-        ? colorScheme.tertiary // Dynamic success color
-        : colorScheme.secondary; // Dynamic warning color
+  // ───────────────────────────── Details ─────────────────────────────
 
+  Widget _buildDetailsCard(BuildContext context) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colorScheme.surface, // Dynamic white surface
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: shadowColor.withValues(alpha: 0.2), // Dynamic shadow
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: PremiumColors.line),
+        boxShadow: PremiumColors.softShadow(0.07),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 16),
           _buildDetailRow(
-            context,
-            Icons.person_outline,
+            Icons.person_outline_rounded,
             'Patient Name',
             widget.appointment.patientName,
-            colorScheme.primary, // Dynamic primary for icon
-            theme,
-            colorScheme,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDetailRow(
-    BuildContext context,
-    IconData icon, 
-    String label, 
-    String value, 
-    Color iconColor,
-    ThemeData theme,
-    ColorScheme colorScheme
-  ) {
-    final onSurfaceVariant = colorScheme.onSurfaceVariant ?? Colors.grey.shade600;
-
+  Widget _buildDetailRow(IconData icon, String label, String value) {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(10),
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1), // Dynamic icon background
-            borderRadius: BorderRadius.circular(12),
+            gradient: PremiumColors.navyGradient,
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: iconColor, size: 22),
+          child: Icon(icon, color: PremiumColors.accent, size: 22),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -417,17 +439,19 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
             children: [
               Text(
                 label,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: const TextStyle(
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w500,
-                  color: onSurfaceVariant,
+                  color: PremiumColors.muted,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 value,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: PremiumColors.ink,
                 ),
               ),
             ],
