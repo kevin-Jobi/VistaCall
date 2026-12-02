@@ -24,7 +24,9 @@ class DoctorListBloc extends Bloc<DoctorListEvent, DoctorListState> {
     print(
         'Fetching doctors for department: ${event.department}, current state: ${state.runtimeType}');
     try {
-      final snapshot = event.department == 'all'
+      final isPediatricsDepartment =
+          _isPediatricsDepartment(event.department);
+      final snapshot = event.department == 'all' || isPediatricsDepartment
           ? await _firestore
               .collection('doctors')
               .where('verificationStatus', isEqualTo: 'approved')
@@ -39,7 +41,13 @@ class DoctorListBloc extends Bloc<DoctorListEvent, DoctorListState> {
         print('No documents found - check department and verificationStatus');
       }
       final doctors =
-          snapshot.docs.map((doc) => DoctorModel.fromFirestore(doc)).toList();
+          snapshot.docs.map((doc) => DoctorModel.fromFirestore(doc)).where(
+        (doctor) =>
+            !isPediatricsDepartment ||
+            _isPediatricsDepartment(
+              doctor.personal['department']?.toString() ?? '',
+            ),
+      ).toList();
       allDoctors = doctors; // Store all doctors for initial state
       emit(DoctorListLoaded(doctors));
       print('Emitted DoctorListLoaded with ${doctors.length} doctors');
@@ -47,6 +55,14 @@ class DoctorListBloc extends Bloc<DoctorListEvent, DoctorListState> {
       emit(DoctorListErrorState('Failed to load doctors: $e'));
       print('Emitted DoctorListErrorState: $e, state: ${state.runtimeType}');
     }
+  }
+
+  bool _isPediatricsDepartment(String department) {
+    final normalized = department.toLowerCase().replaceAll(
+          RegExp(r'[^a-z]'),
+          '',
+        );
+    return normalized.contains('pediatric') || normalized == 'childspecialist';
   }
 
   Future<void> _onFilterDoctorsByPrice(
