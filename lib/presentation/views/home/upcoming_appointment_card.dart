@@ -1,29 +1,30 @@
 // lib/presentation/views/home/upcoming_appointment_card.dart
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:vistacall/data/models/appointment.dart';
 import 'package:vistacall/utils/premium_theme.dart';
 
-/// Static for now. Every value is a parameter so you can plug in your
-/// Appointment model later (e.g. UpcomingAppointmentCard(doctorName: a.doctorName, ...)).
 class UpcomingAppointmentCard extends StatelessWidget {
-  final String doctorName;
-  final String specialty;
-  final String date;
-  final String time;
-  final String badge;
+  final Appointment appointment;
   final VoidCallback? onDetails;
 
   const UpcomingAppointmentCard({
     super.key,
-    this.doctorName = 'Dr. Sophia Martin',
-    this.specialty = 'Cardiologist',
-    this.date = 'Thu, 12 Nov',
-    this.time = '10:30 AM',
-    this.badge = 'In 3 days',
+    required this.appointment,
     this.onDetails,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheduledAt = appointment.scheduledAt;
+    final appointmentDate = scheduledAt == null
+        ? appointment.date
+        : DateFormat('EEE, d MMM').format(scheduledAt);
+    final appointmentTime = scheduledAt == null
+        ? appointment.time
+        : DateFormat('h:mm a').format(scheduledAt);
+    final badge = scheduledAt == null ? 'Scheduled' : _relativeDate(scheduledAt);
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(18),
@@ -45,7 +46,7 @@ class UpcomingAppointmentCard extends StatelessWidget {
           Row(
             children: [
               const Text(
-                'UPCOMING',
+                'UPCOMING APPOINTMENT',
                 style: TextStyle(
                   color: PremiumColors.accent,
                   fontSize: 11,
@@ -71,14 +72,17 @@ class UpcomingAppointmentCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              PremiumAvatar(initials: premiumInitials(doctorName), size: 52),
+              PremiumAvatar(
+                initials: premiumInitials(appointment.doctorName),
+                size: 52,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      doctorName,
+                      appointment.doctorName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -89,7 +93,7 @@ class UpcomingAppointmentCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      specialty,
+                      appointment.specialty,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.65),
                         fontSize: 13,
@@ -105,9 +109,15 @@ class UpcomingAppointmentCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              _MetaChip(icon: Icons.calendar_today_rounded, label: date),
+              _MetaChip(
+                icon: Icons.calendar_today_rounded,
+                label: appointmentDate,
+              ),
               const SizedBox(width: 16),
-              _MetaChip(icon: Icons.access_time_rounded, label: time),
+              _MetaChip(
+                icon: Icons.access_time_rounded,
+                label: appointmentTime,
+              ),
               const Spacer(),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -133,6 +143,18 @@ class UpcomingAppointmentCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _relativeDate(DateTime scheduledAt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final appointmentDay =
+        DateTime(scheduledAt.year, scheduledAt.month, scheduledAt.day);
+    final daysUntil = appointmentDay.difference(today).inDays;
+
+    if (daysUntil == 0) return 'Today';
+    if (daysUntil == 1) return 'Tomorrow';
+    return 'In $daysUntil days';
   }
 }
 

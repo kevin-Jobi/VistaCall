@@ -23,6 +23,7 @@
 // }
 
 import 'package:equatable/equatable.dart';
+import 'package:intl/intl.dart';
 
 class Appointment extends Equatable {
   final String? id;
@@ -50,6 +51,36 @@ class Appointment extends Equatable {
     this.paymentMethod,
     this.paymentStatus,
   });
+
+  /// Combines the stored date and slot start time into the scheduled time.
+  /// Returns null for legacy or malformed appointment data.
+  DateTime? get scheduledAt {
+    try {
+      final appointmentDate = DateTime.parse(date);
+      final slotStart = time.split('-').first.trim();
+      DateTime? parsedTime;
+
+      for (final format in ['H:mm', 'h:mm a']) {
+        try {
+          parsedTime = DateFormat(format).parseStrict(slotStart);
+          break;
+        } on FormatException {
+          // Try the next supported time format.
+        }
+      }
+
+      if (parsedTime == null) return null;
+      return DateTime(
+        appointmentDate.year,
+        appointmentDate.month,
+        appointmentDate.day,
+        parsedTime.hour,
+        parsedTime.minute,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
 
   // Factory method to create Appointment from Firestore data
   factory Appointment.fromFirestore(Map<String, dynamic> data, String id, String doctorId) {

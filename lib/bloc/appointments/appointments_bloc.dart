@@ -7,7 +7,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vistacall/bloc/appointments/appointments_event.dart';
 import 'package:vistacall/bloc/appointments/appointments_state.dart';
 import 'package:vistacall/data/models/appointment.dart';
-import 'package:intl/intl.dart';
 
 class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
   AppointmentsBloc() : super(AppointmentsLoadingState()) {
@@ -104,26 +103,21 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
       }));
 
       final now = DateTime.now();
-      print('Current time for filtering: $now');
-      final upcoming = appointments.where((app) {
-        try {
-          final appointmentDate = DateFormat('yyyy-MM-dd').parse(app.date);
-          print('Parsing date: ${app.date} -> $appointmentDate');
-          return appointmentDate.isAfter(now);
-        } catch (e) {
-          print('Error parsing date ${app.date}: $e');
-          return false;
-        }
-      }).toList();
-      final past = appointments.where((app) {
-        try {
-          final appointmentDate = DateFormat('yyyy-MM-dd').parse(app.date);
-          return appointmentDate.isBefore(now);
-        } catch (e) {
-          print('Error parsing date ${app.date}: $e');
-          return false;
-        }
-      }).toList();
+      final upcoming = appointments.where((appointment) {
+        final scheduledAt = appointment.scheduledAt;
+        final isCancelled = appointment.status.toLowerCase() == 'cancelled' ||
+            appointment.status.toLowerCase() == 'canceled';
+        return scheduledAt != null &&
+            scheduledAt.isAfter(now) &&
+            !isCancelled;
+      }).toList()
+        ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+
+      final past = appointments.where((appointment) {
+        final scheduledAt = appointment.scheduledAt;
+        return scheduledAt != null && !scheduledAt.isAfter(now);
+      }).toList()
+        ..sort((a, b) => b.scheduledAt!.compareTo(a.scheduledAt!));
 
       print('Upcoming appointments: ${upcoming.length}, Past appointments: ${past.length}');
       emit(AppointmentsLoadedState(
