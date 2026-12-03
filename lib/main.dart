@@ -10,7 +10,6 @@ import 'package:vistacall/bloc/appointments/appointments_bloc.dart';
 import 'package:vistacall/bloc/auth/auth_bloc.dart';
 import 'package:vistacall/bloc/chat/chat_bloc.dart';
 import 'package:vistacall/bloc/doctor_list/doctor_list_bloc.dart';
-import 'package:vistacall/bloc/doctor_list/doctor_list_event.dart';
 import 'package:vistacall/bloc/home/home_bloc.dart';
 import 'package:vistacall/bloc/messages/messages_bloc.dart';
 import 'package:vistacall/bloc/profile/profile_bloc.dart';
@@ -157,7 +156,6 @@ class MainApp extends StatelessWidget {
     final chatBloc = ChatBloc();
     final passwordVisibilityBloc = PasswordVisibilityBloc();
 
-    doctorListBloc.add(FetchDoctorsByDepartment('all'));
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: splashBloc),
@@ -172,10 +170,7 @@ class MainApp extends StatelessWidget {
         BlocProvider.value(value: passwordVisibilityBloc),
       ],
       child: ChangeNotifierProvider(
-        create: (context) => HomeViewModel(
-          homeBloc,
-          doctorListBloc,
-        ),
+        create: (context) => HomeViewModel(homeBloc, doctorListBloc),
         child: GetMaterialApp(
           navigatorKey: NavigationService.navigatorKey,
           debugShowCheckedModeBanner: false,

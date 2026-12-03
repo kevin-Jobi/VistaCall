@@ -185,34 +185,34 @@ class TopDoctorsList extends StatelessWidget {
                   const Spacer(),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: fee == null || fee.isEmpty
-                                    ? 'Fee N/A'
-                                    : '₹$fee',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: PremiumColors.navy800,
-                                ),
-                              ),
-                              if (fee != null && fee.isNotEmpty)
-                                const TextSpan(
-                                  text: ' /visit',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: PremiumColors.muted,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      // Expanded(
+                      //   child: Text.rich(
+                      //     TextSpan(
+                      //       children: [
+                      //         TextSpan(
+                      //           text: fee == null || fee.isEmpty
+                      //               ? 'Fee N/A'
+                      //               : '₹$fee',
+                      //           style: const TextStyle(
+                      //             fontSize: 15,
+                      //             fontWeight: FontWeight.w700,
+                      //             color: PremiumColors.navy800,
+                      //           ),
+                      //         ),
+                      //         if (fee != null && fee.isNotEmpty)
+                      //           const TextSpan(
+                      //             text: ' /visit',
+                      //             style: TextStyle(
+                      //               fontSize: 11,
+                      //               color: PremiumColors.muted,
+                      //             ),
+                      //           ),
+                      //       ],
+                      //     ),
+                      //     maxLines: 1,
+                      //     overflow: TextOverflow.ellipsis,
+                      //   ),
+                      // ),
                       const SizedBox(width: 4),
                       Container(
                         width: 36,

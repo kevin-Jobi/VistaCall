@@ -1,5 +1,4 @@
-
-
+import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,104 +8,82 @@ import 'package:vistacall/bloc/appointments/appointments_state.dart';
 import 'package:vistacall/data/models/appointment.dart';
 
 class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+      _bookingsSubscription;
+  int _subscriptionGeneration = 0;
+  int _latestSnapshotVersion = 0;
+
   AppointmentsBloc() : super(AppointmentsLoadingState()) {
     on<LoadAppointmentsEvent>(_onLoadAppointments);
     on<ToggleAppointmentsEvent>(_onToggleAppointments);
+    on<_BookingsSnapshotReceived>(_onBookingsSnapshotReceived);
+    on<_BookingsStreamFailed>(_onBookingsStreamFailed);
   }
 
   Future<void> _onLoadAppointments(
-      LoadAppointmentsEvent event, Emitter<AppointmentsState> emit) async {
+    LoadAppointmentsEvent event,
+    Emitter<AppointmentsState> emit,
+  ) async {
     emit(AppointmentsLoadingState());
+    await _bookingsSubscription?.cancel();
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      emit(AppointmentsErrorState('User not authenticated'));
+      return;
+    }
+
+    final generation = ++_subscriptionGeneration;
+    _latestSnapshotVersion = 0;
+
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      print('Current User: $user'); // Debug: Check authentication
-      if (user == null) {
-        emit(AppointmentsErrorState('User not authenticated'));
-        return;
-      }
-
-      final db = FirebaseFirestore.instance;
-      print('Querying bookings for userId: ${user.uid}'); // Debug: Log user ID
-
-      final allBookings = await db
+      _bookingsSubscription = FirebaseFirestore.instance
           .collectionGroup('bookings')
           .where('userId', isEqualTo: user.uid)
           .orderBy('createdAt', descending: true)
-          .get();
+          .snapshots()
+          .listen(
+        (snapshot) {
+          if (isClosed) return;
+          final version = ++_latestSnapshotVersion;
+          add(_BookingsSnapshotReceived(
+            snapshot: snapshot,
+            userId: user.uid,
+            generation: generation,
+            version: version,
+          ));
+        },
+        onError: (Object error) {
+          if (isClosed) return;
+          add(_BookingsStreamFailed(
+            error: error,
+            generation: generation,
+          ));
+        },
+      );
+    } catch (error) {
+      emit(AppointmentsErrorState('Failed to load appointments: $error'));
+    }
+  }
 
-      print('Found ${allBookings.docs.length} booking documents');
-      if (allBookings.docs.isEmpty) {
-        print('No bookings found for userId: ${user.uid}');
-        emit(AppointmentsLoadedState(
-          upcomingAppointments: [],
-          pastAppointments: [],
-          showUpcoming: true,
-        ));
-        return;
-      }
+  Future<void> _onBookingsSnapshotReceived(
+    _BookingsSnapshotReceived event,
+    Emitter<AppointmentsState> emit,
+  ) async {
+    if (!_isCurrentSnapshot(event)) return;
 
-      final List<Appointment> appointments =
-          await Future.wait(allBookings.docs.map((doc) async {
-        final data = doc.data();
-        final parentDocRef = doc.reference.parent.parent; // Refers to doctors/{doctorId}
-        print('Document ID: ${doc.id}, Parent Doc: ${parentDocRef?.id}, Data: $data');
+    try {
+      final appointments = await Future.wait(
+        event.snapshot.docs.map(_appointmentFromBooking),
+      );
 
-        if (data == null ||
-            !data.containsKey('date') ||
-            !data.containsKey('slot')) {
-          print('Skipping document ${doc.id} due to missing required fields');
-          return Appointment(
-            id: doc.id,
-            doctorId: parentDocRef?.id ?? 'unknown',
-            doctorName: 'Unknown Doctor',
-            specialty: 'Unknown specialty',
-            date: '',
-            time: '',
-            status: 'Pending',
-            patientName: 'Unknown Patient',
-            reviewed: false,
-            paymentMethod: data['paymentMethod'],
-            paymentStatus: data['paymentStatus'],
-          );
-        }
-
-        String doctorName = 'Unknown Doctor';
-        String speciality = 'Unknown specialty';
-        if (parentDocRef != null) {
-          final doctorDoc = await parentDocRef.get();
-          if (doctorDoc.exists) {
-            final doctorData = doctorDoc.data();
-            print('Doctor Data for ${parentDocRef.id}: $doctorData');
-            final personalData = doctorData?['personal'] as Map<String, dynamic>?;
-            doctorName = personalData?['fullName'] ?? 'Unknown Doctor';
-            speciality = personalData?['department'] ?? 'Unknown specialty';
-          } else {
-            print('Doctor document not found for ${parentDocRef.id}');
-          }
-        } else {
-          print('Parent document reference is null for ${doc.id}');
-        }
-
-        return Appointment(
-          id: doc.id,
-          doctorId: parentDocRef?.id ?? 'unknown',
-          doctorName: doctorName,
-          specialty: speciality,
-          date: data['date'] ?? '',
-          time: data['slot'] ?? '',
-          status: data['status'] ?? 'Pending',
-          patientName: data['userName'] ?? 'Unknown Patient',
-          reviewed: data['reviewed'] ?? false,
-          paymentMethod: data['paymentMethod'],
-          paymentStatus: data['paymentStatus'],
-        );
-      }));
+      if (!_isCurrentSnapshot(event)) return;
 
       final now = DateTime.now();
       final upcoming = appointments.where((appointment) {
         final scheduledAt = appointment.scheduledAt;
-        final isCancelled = appointment.status.toLowerCase() == 'cancelled' ||
-            appointment.status.toLowerCase() == 'canceled';
+        final status = appointment.status.toLowerCase();
+        final isCancelled = status == 'cancelled' || status == 'canceled';
         return scheduledAt != null &&
             scheduledAt.isAfter(now) &&
             !isCancelled;
@@ -119,20 +96,77 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
       }).toList()
         ..sort((a, b) => b.scheduledAt!.compareTo(a.scheduledAt!));
 
-      print('Upcoming appointments: ${upcoming.length}, Past appointments: ${past.length}');
+      final currentState = state;
+      final showUpcoming = currentState is AppointmentsLoadedState
+          ? currentState.showUpcoming
+          : true;
       emit(AppointmentsLoadedState(
         upcomingAppointments: upcoming,
         pastAppointments: past,
-        showUpcoming: true,
+        showUpcoming: showUpcoming,
       ));
-    } catch (e, stackTrace) {
-      print('Exception in _onLoadAppointments: $e\nStack Trace: $stackTrace');
-      emit(AppointmentsErrorState('Failed to load appointments: $e'));
+    } catch (error) {
+      if (_isCurrentSnapshot(event)) {
+        emit(AppointmentsErrorState('Failed to load appointments: $error'));
+      }
+    }
+  }
+
+  Future<Appointment> _appointmentFromBooking(
+    QueryDocumentSnapshot<Map<String, dynamic>> booking,
+  ) async {
+    final data = booking.data();
+    final doctorRef = booking.reference.parent.parent;
+    var doctorName = 'Unknown Doctor';
+    var specialty = 'Unknown specialty';
+
+    if (doctorRef != null) {
+      final doctorSnapshot = await doctorRef.get();
+      final doctorData = doctorSnapshot.data();
+      final personal = doctorData?['personal'];
+      if (personal is Map<String, dynamic>) {
+        doctorName = personal['fullName']?.toString() ?? doctorName;
+        specialty = personal['department']?.toString() ?? specialty;
+      }
+    }
+
+    return Appointment(
+      id: booking.id,
+      doctorId: doctorRef?.id ?? 'unknown',
+      doctorName: doctorName,
+      specialty: specialty,
+      date: data['date']?.toString() ?? '',
+      time: data['slot']?.toString() ?? '',
+      status: data['status']?.toString() ?? 'Pending',
+      patientName: data['userName']?.toString() ?? 'Unknown Patient',
+      reviewed: data['reviewed'] == true,
+      paymentMethod: data['paymentMethod']?.toString(),
+      paymentStatus: data['paymentStatus']?.toString(),
+    );
+  }
+
+  bool _isCurrentSnapshot(_BookingsSnapshotReceived event) {
+    return !isClosed &&
+        event.generation == _subscriptionGeneration &&
+        event.version == _latestSnapshotVersion &&
+        FirebaseAuth.instance.currentUser?.uid == event.userId;
+  }
+
+  void _onBookingsStreamFailed(
+    _BookingsStreamFailed event,
+    Emitter<AppointmentsState> emit,
+  ) {
+    if (event.generation == _subscriptionGeneration) {
+      emit(AppointmentsErrorState(
+        'Failed to load appointments: ${event.error}',
+      ));
     }
   }
 
   void _onToggleAppointments(
-      ToggleAppointmentsEvent event, Emitter<AppointmentsState> emit) {
+    ToggleAppointmentsEvent event,
+    Emitter<AppointmentsState> emit,
+  ) {
     if (state is AppointmentsLoadedState) {
       final currentState = state as AppointmentsLoadedState;
       emit(AppointmentsLoadedState(
@@ -142,4 +176,31 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
       ));
     }
   }
+
+  @override
+  Future<void> close() async {
+    await _bookingsSubscription?.cancel();
+    await super.close();
+  }
+}
+
+class _BookingsSnapshotReceived extends AppointmentsEvent {
+  final QuerySnapshot<Map<String, dynamic>> snapshot;
+  final String userId;
+  final int generation;
+  final int version;
+
+  _BookingsSnapshotReceived({
+    required this.snapshot,
+    required this.userId,
+    required this.generation,
+    required this.version,
+  });
+}
+
+class _BookingsStreamFailed extends AppointmentsEvent {
+  final Object error;
+  final int generation;
+
+  _BookingsStreamFailed({required this.error, required this.generation});
 }

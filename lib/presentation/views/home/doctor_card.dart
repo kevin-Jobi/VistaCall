@@ -308,29 +308,29 @@ class DoctorCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Flexible(
-                        child: RichText(
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          text: TextSpan(
-                            children: [
-                              TextSpan(
-                                text: '₹$fees',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: PremiumColors.navy800,
-                                ),
-                              ),
-                              const TextSpan(
-                                text: ' /visit',
-                                style: TextStyle(
-                                    fontSize: 11, color: PremiumColors.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      // Flexible(
+                      //   child: RichText(
+                      //     maxLines: 1,
+                      //     overflow: TextOverflow.ellipsis,
+                      //     text: TextSpan(
+                      //       children: [
+                      //         TextSpan(
+                      //           text: '₹$fees',
+                      //           style: const TextStyle(
+                      //             fontSize: 15,
+                      //             fontWeight: FontWeight.w700,
+                      //             color: PremiumColors.navy800,
+                      //           ),
+                      //         ),
+                      //         const TextSpan(
+                      //           text: ' /visit',
+                      //           style: TextStyle(
+                      //               fontSize: 11, color: PremiumColors.muted),
+                      //         ),
+                      //       ],
+                      //     ),
+                      //   ),
+                      // ),
                     ],
                   ),
                 ],

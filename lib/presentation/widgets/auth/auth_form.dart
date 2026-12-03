@@ -286,10 +286,16 @@ class _AuthFormState extends State<AuthForm> {
               ),
             ],
           ),
-          child: const Icon(
-            Icons.local_hospital_rounded,
-            color: PremiumColors.accent,
-            size: 40,
+          child: Center(
+            child: Transform.scale(
+              scale: 1.8,
+              child: Image.asset(
+                'assets/images/logo.png',
+                width: 58,
+                height: 58,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
