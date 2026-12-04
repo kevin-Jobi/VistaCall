@@ -188,6 +188,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
+import 'package:vistacall/bloc/appointments/appointments_bloc.dart';
+import 'package:vistacall/bloc/appointments/appointments_event.dart';
 import 'package:vistacall/presentation/widgets/booking_confirmation/bill_details.dart';
 import 'package:vistacall/presentation/widgets/booking_confirmation/confirm_button.dart';
 import 'package:vistacall/presentation/widgets/booking_confirmation/patient_section.dart';
@@ -303,6 +305,7 @@ class _BookingConfirmationPageState extends State<BookingConformation> {
   void _handlePaymentState(
       BuildContext context, PaymentState state, ColorScheme colorScheme) {
     if (state is PaymentSuccess) {
+      context.read<AppointmentsBloc>().add(LoadAppointmentsEvent());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(

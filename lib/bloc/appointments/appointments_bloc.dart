@@ -10,6 +10,7 @@ import 'package:vistacall/data/models/appointment.dart';
 class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
       _bookingsSubscription;
+  String? _subscribedUserId;
   int _subscriptionGeneration = 0;
   int _latestSnapshotVersion = 0;
 
@@ -24,17 +25,24 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
     LoadAppointmentsEvent event,
     Emitter<AppointmentsState> emit,
   ) async {
-    emit(AppointmentsLoadingState());
-    await _bookingsSubscription?.cancel();
-
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
+      emit(AppointmentsLoadingState());
+      ++_subscriptionGeneration;
+      _subscribedUserId = null;
+      await _bookingsSubscription?.cancel();
+      _bookingsSubscription = null;
       emit(AppointmentsErrorState('User not authenticated'));
       return;
     }
 
     final generation = ++_subscriptionGeneration;
     _latestSnapshotVersion = 0;
+    final alreadyLoadedForUser =
+        _subscribedUserId == user.uid && state is AppointmentsLoadedState;
+    if (!alreadyLoadedForUser) emit(AppointmentsLoadingState());
+    await _bookingsSubscription?.cancel();
+    _subscribedUserId = user.uid;
 
     try {
       _bookingsSubscription = FirebaseFirestore.instance
@@ -121,12 +129,18 @@ class AppointmentsBloc extends Bloc<AppointmentsEvent, AppointmentsState> {
     var specialty = 'Unknown specialty';
 
     if (doctorRef != null) {
-      final doctorSnapshot = await doctorRef.get();
-      final doctorData = doctorSnapshot.data();
-      final personal = doctorData?['personal'];
-      if (personal is Map<String, dynamic>) {
-        doctorName = personal['fullName']?.toString() ?? doctorName;
-        specialty = personal['department']?.toString() ?? specialty;
+      try {
+        final doctorSnapshot = await doctorRef.get();
+        final doctorData = doctorSnapshot.data();
+        final personal = doctorData?['personal'];
+        if (personal is Map<String, dynamic>) {
+          doctorName = personal['fullName']?.toString() ?? doctorName;
+          specialty = personal['department']?.toString() ?? specialty;
+        }
+      } catch (error) {
+        print(
+          'Unable to load doctor ${doctorRef.id} for booking ${booking.id}: $error',
+        );
       }
     }
 
