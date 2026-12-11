@@ -1,219 +1,3 @@
-// import 'package:flutter/material.dart';
-// import 'package:flutter_dotenv/flutter_dotenv.dart';
-// // ⚠️ FIX: Use 'ai' as a prefix to avoid conflict with 'flutter_gemini'
-// import 'package:google_generative_ai/google_generative_ai.dart' as ai;
-
-// // --- Data Model ---
-// // A simple data class for our chat messages
-// class ChatMessage {
-//   final String text;
-//   final bool isUser;
-
-//   ChatMessage({required this.text, required this.isUser});
-// }
-
-// // --- State Management ---
-// class SimpleChatScreen extends StatefulWidget {
-//   const SimpleChatScreen({super.key});
-
-//   @override
-//   State<SimpleChatScreen> createState() => _SimpleChatScreenState();
-// }
-
-// class _SimpleChatScreenState extends State<SimpleChatScreen> {
-//   final _textController = TextEditingController();
-//   final List<ChatMessage> _messages = [];
-//   final ScrollController _scrollController =
-//       ScrollController(); // For auto-scroll
-//   bool _isLoading = false;
-
-//   // We need both the GenerativeModel to set the system instruction
-//   // and the ChatSession to maintain history.
-//   late final ai.GenerativeModel _model;
-//   late final ai.ChatSession _chat;
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     final apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
-//     // 1. INITIALIZE THE MODEL WITH SYSTEM INSTRUCTIONS
-//     _model = ai.GenerativeModel(
-//       model: 'gemini-2.5-flash',
-//       // Get the API key passed in via main.dart
-//       apiKey: apiKey,
-
-//       systemInstruction: ai.Content.system(
-//           "You are a helpful and polite medical assistant for a doctor booking app. "
-//           "Your primary role is to answer user questions related to health, medicine, doctors, symptoms, and appointments. "
-//           "Always give advice that is general and safe, and never act as a substitute for a real doctor. "
-//           "Politely decline to answer any questions that are not related to these medical or health topics. "
-//           "Do not answer non-medical questions like history, movies, or politics."),
-//     );
-
-//     // 2. START THE CHAT SESSION (This is what enables history/memory)
-//     _chat = _model.startChat();
-//   }
-
-//   @override
-//   void dispose() {
-//     _textController.dispose();
-//     _scrollController.dispose();
-//     super.dispose();
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       appBar: AppBar(
-//         title: const Text('🩺 AI Medical Assistant'),
-//         backgroundColor: Colors.blueAccent,
-//         foregroundColor: Colors.white,
-//       ),
-//       body: Column(
-//         children: [
-//           // This will display the chat messages
-//           Expanded(
-//             child: ListView.builder(
-//               controller: _scrollController, // Attach controller
-//               itemCount: _messages.length,
-//               itemBuilder: (context, index) {
-//                 final message = _messages[index];
-//                 return _buildMessageBubble(message);
-//               },
-//             ),
-//           ),
-
-//           // Loading indicator
-//           if (_isLoading)
-//             const Padding(
-//               padding: EdgeInsets.all(8.0),
-//               child: LinearProgressIndicator(),
-//             ),
-
-//           // The input area
-//           _buildChatInput(),
-//         ],
-//       ),
-//     );
-//   }
-
-//   // --- UI Builder Methods ---
-
-//   Widget _buildMessageBubble(ChatMessage message) {
-//     return Align(
-//       alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
-//       child: Container(
-//         constraints:
-//             BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-//         padding: const EdgeInsets.all(12),
-//         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-//         decoration: BoxDecoration(
-//           color: message.isUser ? Colors.blueAccent : Colors.grey[200],
-//           borderRadius: BorderRadius.circular(15).copyWith(
-//             topLeft: message.isUser
-//                 ? const Radius.circular(15)
-//                 : const Radius.circular(0),
-//             topRight: message.isUser
-//                 ? const Radius.circular(0)
-//                 : const Radius.circular(15),
-//           ),
-//         ),
-//         child: Text(
-//           message.text,
-//           style: TextStyle(
-//             color: message.isUser ? Colors.white : Colors.black,
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildChatInput() {
-//     return Padding(
-//       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-//       child: Row(
-//         children: [
-//           Expanded(
-//             child: TextField(
-//               controller: _textController,
-//               decoration: InputDecoration(
-//                 hintText: 'Ask a health question...',
-//                 border: OutlineInputBorder(
-//                   borderRadius: BorderRadius.circular(30),
-//                   borderSide: BorderSide.none,
-//                 ),
-//                 filled: true,
-//                 fillColor: Colors.grey[100],
-//                 contentPadding:
-//                     const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-//               ),
-//               enabled: !_isLoading, // Disable input while loading
-//               onSubmitted: (value) => _sendMessage(),
-//             ),
-//           ),
-//           const SizedBox(width: 8),
-//           // The send button
-//           FloatingActionButton(
-//             mini: true,
-//             backgroundColor: Colors.blueAccent,
-//             foregroundColor: Colors.white,
-//             onPressed: _isLoading ? null : _sendMessage,
-//             child: const Icon(Icons.send),
-//           ),
-//         ],
-//       ),
-//     );
-//   }
-
-//   // --- Core Logic ---
-
-//   void _sendMessage() async {
-//     if (_textController.text.isEmpty || _isLoading) return;
-
-//     final userMessageText = _textController.text;
-//     _textController.clear();
-
-//     // 3. Add user message and set loading
-//     setState(() {
-//       _messages.add(ChatMessage(text: userMessageText, isUser: true));
-//       _isLoading = true;
-//     });
-
-//     try {
-//       // 4. Send message using the CHAT SESSION for history
-//       final response =
-//           await _chat.sendMessage(ai.Content.text(userMessageText));
-
-//       // 5. Add bot's response and scroll
-//       setState(() {
-//         _messages.add(ChatMessage(
-//           // Use response.text for the final output
-//           text: response.text ?? "Sorry, I couldn't respond.",
-//           isUser: false,
-//         ));
-//         _isLoading = false;
-
-//         // Auto-scroll to the bottom
-//         _scrollController.animateTo(
-//           _scrollController.position.maxScrollExtent,
-//           duration: const Duration(milliseconds: 300),
-//           curve: Curves.easeOut,
-//         );
-//       });
-//     } catch (e) {
-//       // Handle API errors
-//       setState(() {
-//         _messages.add(ChatMessage(
-//           text: "Error Details: ${e.toString()}",
-//           isUser: false,
-//         ));
-//         _isLoading = false;
-//       });
-//     }
-//   }
-// }
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart' as ai;
@@ -244,36 +28,113 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
   final List<ChatMessage> _messages = [];
   final ScrollController _scrollController = ScrollController();
   bool _isLoading = false;
+  bool _isInitializing = true;
 
-  late final ai.GenerativeModel _model;
-  late final ai.ChatSession _chat;
+  ai.ChatSession? _chat;
 
   @override
   void initState() {
     super.initState();
-    final apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
-    _model = ai.GenerativeModel(
-      model: 'gemini-2.5-flash',
+    _messages.add(ChatMessage(
+      text: "Hello! 👋 I'm your AI medical assistant. How can I help you today?",
+      isUser: false,
+    ));
+    _initializeChat();
+  }
+
+// Future<void> _initializeChat() async {
+//   try {
+//     // dotenv has already been loaded in main.dart.
+//     final apiKey = dotenv.env['GEMINI_API_KEY']?.trim() ?? '';
+
+//     if (apiKey.isEmpty) {
+//       throw StateError(
+//         'GEMINI_API_KEY is missing. Check your .env configuration.',
+//       );
+//     }
+
+//     final model = ai.GenerativeModel(
+//       model: 'gemini-3.5-flash-lite',
+//       apiKey: apiKey,
+//       systemInstruction: ai.Content.system(
+//         "You are a helpful and polite medical assistant for a doctor booking app. "
+//         "Your primary role is to answer user questions related to health, medicine, "
+//         "doctors, symptoms, and appointments. "
+//         "Always give advice that is general and safe, and never act as a substitute "
+//         "for a real doctor. "
+//         "Politely decline questions unrelated to medical or health topics."
+//       ),
+//     );
+
+//     if (!mounted) return;
+
+//     setState(() {
+//       _chat = model.startChat();
+//       _isInitializing = false;
+//     });
+
+//     debugPrint('AI chat initialized successfully');
+// } catch (error, stackTrace) {
+//   debugPrint('AI chat initialization failed: $error');
+//   debugPrint('Error type: ${error.runtimeType}');
+//   debugPrintStack(stackTrace: stackTrace);
+
+//   if (!mounted) return;
+
+//   setState(() {
+//     _isInitializing = false;
+//   });
+// }
+// }
+
+
+Future<void> _initializeChat() async {
+  try {
+    // main.dart must initialize dotenv before runApp().
+    if (!dotenv.isInitialized) {
+      throw StateError(
+        'Dotenv was not initialized during application startup.',
+      );
+    }
+
+    final apiKey = dotenv.env['GEMINI_API_KEY']?.trim() ?? '';
+
+    if (apiKey.isEmpty) {
+      throw StateError('GEMINI_API_KEY is missing or empty.');
+    }
+
+    final model = ai.GenerativeModel(
+      model: 'gemini-3.5-flash-lite',
       apiKey: apiKey,
       systemInstruction: ai.Content.system(
-          "You are a helpful and polite medical assistant for a doctor booking app. "
-          "Your primary role is to answer user questions related to health, medicine, doctors, symptoms, and appointments. "
-          "Always give advice that is general and safe, and never act as a substitute for a real doctor. "
-          "Politely decline to answer any questions that are not related to these medical or health topics. "
-          "Do not answer non-medical questions like history, movies, or politics."),
+        "You are a helpful and polite medical assistant for a doctor booking app. "
+        "Your primary role is to answer questions related to health, medicine, "
+        "doctors, symptoms, and appointments. "
+        "Always provide general and safe information, never replacing a real doctor."
+      ),
     );
-    _chat = _model.startChat();
-    
-    // Add welcome message
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "Hello! 👋 I'm your AI medical assistant. How can I help you today?",
-          isUser: false,
-        ));
-      });
+
+    if (!mounted) return;
+
+    setState(() {
+      _chat = model.startChat();
+      _isInitializing = false;
+    });
+
+    debugPrint('AI chat initialized successfully');
+
+  } catch (error, stackTrace) {
+    debugPrint('AI chat initialization failed: $error');
+    debugPrint('Error type: ${error.runtimeType}');
+    debugPrintStack(stackTrace: stackTrace);
+
+    if (!mounted) return;
+
+    setState(() {
+      _isInitializing = false;
     });
   }
+}
 
   @override
   void dispose() {
@@ -579,7 +440,7 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
                       vertical: 12,
                     ),
                   ),
-                  enabled: !_isLoading,
+                  enabled: !_isLoading && !_isInitializing && _chat != null,
                   onSubmitted: (value) => _sendMessage(),
                   maxLines: null,
                   textCapitalization: TextCapitalization.sentences,
@@ -604,7 +465,9 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  onTap: _isLoading ? null : _sendMessage,
+                  onTap: _isLoading || _isInitializing || _chat == null
+                      ? null
+                      : _sendMessage,
                   borderRadius: BorderRadius.circular(24),
                   child: Container(
                     padding: const EdgeInsets.all(12),
@@ -624,7 +487,10 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
   }
 
   void _sendMessage() async {
-    if (_textController.text.trim().isEmpty || _isLoading) return;
+    final chat = _chat;
+    if (chat == null || _textController.text.trim().isEmpty || _isLoading) {
+      return;
+    }
 
     final userMessageText = _textController.text.trim();
     _textController.clear();
@@ -646,9 +512,9 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
     });
 
     try {
-      final response =
-          await _chat.sendMessage(ai.Content.text(userMessageText));
+      final response = await chat.sendMessage(ai.Content.text(userMessageText));
 
+      if (!mounted) return;
       setState(() {
         _messages.add(ChatMessage(
           text: response.text ?? "Sorry, I couldn't respond.",
@@ -668,6 +534,7 @@ class _SimpleChatScreenState extends State<SimpleChatScreen> {
         }
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _messages.add(ChatMessage(
           text: "I apologize, but I'm having trouble connecting right now. Please try again in a moment.",
