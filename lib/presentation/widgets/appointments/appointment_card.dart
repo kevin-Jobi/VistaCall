@@ -316,17 +316,12 @@ class AppointmentCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        try {
-          final appointmentDate =
-              DateFormat('yyyy-MM-dd').parse(appointment.date);
-          final isPast = appointmentDate.isBefore(DateTime.now());
-          final route =
-              isPast ? '/booking-details-with-rating' : '/booking-details';
-          Navigator.pushNamed(context, route, arguments: appointment);
-        } catch (e) {
-          Navigator.pushNamed(context, '/booking-details',
-              arguments: appointment);
-        }
+        final scheduledAt = appointment.scheduledAt;
+        final isPast = scheduledAt != null &&
+            !scheduledAt.isAfter(DateTime.now());
+        final route =
+            isPast ? '/booking-details-with-rating' : '/booking-details';
+        Navigator.pushNamed(context, route, arguments: appointment);
       },
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 7),
